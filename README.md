@@ -55,3 +55,7 @@ To check the calculations, serve this folder with `python -m http.server` and op
 | `test.html` | Checks for the calculations |
 
 Not affiliated with Bambu Lab.
+
+## Credits
+
+`profiles.js` is generated from the stock presets in [Bambu Studio](https://github.com/bambulab/BambuStudio) 2.9.0.93, which is licensed under the GNU AGPL v3. `extract_profiles.py` selects and repacks the values. The licence text is in `third-party/BambuStudio-AGPL-3.0.txt`.
