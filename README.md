@@ -11,7 +11,7 @@ It walks you through a set of test prints for each filament, slices them with th
 1. Install [Bambu Studio](https://bambulab.com/download/studio) and finish its first-time setup.
 2. Download the `.exe` from this repository's Releases page and open it. Windows may warn you because the app is not signed.
 3. Check that the printer, nozzle, filament and **build plate** at the top are right. Printing a file made for a different plate causes a "build plate mismatch" warning.
-4. Follow the guide from the first test to the last.
+4. Follow the guide from the first test to the last. Before each print, set what the red list says: Timelapse off, speed on Standard, and flow dynamics calibration off where it is listed.
 
 The app opens each test in Bambu Studio. You start the print yourself.
 

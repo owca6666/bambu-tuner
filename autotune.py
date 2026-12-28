@@ -3,7 +3,7 @@ Reads your Bambu Studio selection and presets, slices candidates with Bambu Stud
 itself, and adds presets when you press Install. It never edits or replaces a preset."""
 import ctypes, hashlib, http.server, json, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, urllib.request, uuid, winreg
 import extract_profiles, testprints
-VERSION = '1.4'
+VERSION = '1.6'
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get('BAMBU_DATA') or os.path.join(os.environ['APPDATA'], 'BambuStudio')
 HOME = os.environ.get('TUNER_HOME') or os.path.join(os.environ.get('LOCALAPPDATA') or os.environ['APPDATA'], 'BambuTuner')  # this app's own files
