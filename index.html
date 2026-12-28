@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bambu profile tuner</title>
+<meta name="claude:search" content="A tool for dialing in Bambu Lab 3D printer profiles for speed and quality. Pick a printer, nozzle and filament, move a quality to speed slider, enter calibration print results and tick print defects, then save process and filament presets for Bambu Studio. Bright yellow page with speeds drawn as strands of filament. Also: slicer settings calculator, print speed and flow calibration helper.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161613);--ink:light-dark(#161613,#f5f3e8);--soft:light-dark(#5c5a50,#b5b2a2);--sun:light-dark(#ffd21f,#352b00);--line:light-dark(#d9d6c8,#3d3b32);--field:light-dark(#fff,#24231d);--hot:light-dark(#d4124f,#ff6f98);--panel:light-dark(#f3f1e6,#201f1a);--on:light-dark(#fff,#161613)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(16px,calc((100vw - 1240px)/2),4vw)}
+.sun{background:var(--sun)}.panel{background:var(--panel)}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;font-weight:800;margin:0 0 20px}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;font-weight:800;margin:0 0 6px}h3{font-size:18px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}.soft,small{color:var(--soft);font-size:14px}.sun .soft{color:var(--ink)}
+label{display:block;font-size:14px;font-weight:500}
+input,select,button{font:inherit;color:inherit;min-height:44px;border-radius:8px}
+input:not([type=range],[type=checkbox],[type=file]),select{width:100%;margin-top:4px;font-size:16px;background:var(--field);border:1.5px solid var(--ink);padding:8px 10px}
+button,.file{background:var(--ink);color:var(--bg);border:0;padding:10px 18px;font-weight:600;cursor:pointer}
+button.ghost,.file{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+.file{display:inline-flex;align-items:center;min-height:44px;border-radius:8px;font-size:16px;padding:8px 16px}
+.file input{position:absolute;opacity:0;width:1px}
+:is(input,select,button,.chip,.file):focus-visible,:is(.chip,.file):focus-within{outline:3px solid var(--hot);outline-offset:2px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px}
+.goal{margin:26px 0 8px}.goal input{width:100%;accent-color:var(--hot);margin:0}
+.ends{display:flex;justify-content:space-between;font-weight:600}
+.big{display:grid;gap:8px 28px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:14px 0 22px}
+.big b{display:block;font-size:clamp(28px,4vw,42px);line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
+.strand{display:grid;grid-template-columns:7.2em minmax(0,1fr) 5.6em;gap:12px;align-items:center;min-height:44px}
+.strand>span:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.track{position:relative;height:24px;border-radius:12px;background:repeating-linear-gradient(135deg,var(--ink) 0 1.5px,transparent 1.5px 9px);overflow:hidden}
+.track i{position:absolute;inset:0 auto 0 0;background:var(--field)}
+.track b{position:absolute;inset:3px auto 3px 0;border-radius:9px;background:linear-gradient(#ff5c8a,#d4124f 45%,#99083a);transition:width .25s}
+.track u{position:absolute;top:0;bottom:0;width:3px;background:var(--ink)}
+output{display:block;margin-top:10px;font-weight:600;color:var(--hot)}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.chip{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);border-radius:22px;cursor:pointer;font-size:16px;position:relative}
+.chip input{position:absolute;opacity:0;min-height:0}.chip:has(:checked){background:var(--hot);border-color:var(--hot);color:var(--on)}
+.time{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 5em;gap:12px;align-items:center;width:100%;background:none;color:inherit;padding:4px 0;border-radius:4px;text-align:left}
+.time i{display:block;height:20px;border-radius:10px;background:var(--soft)}.time[aria-pressed=true] i{background:var(--hot)}.time span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;margin-top:14px;font-variant-numeric:tabular-nums}th{text-align:left;font-size:14px}td,th{padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}td:nth-child(3){font-weight:800;color:var(--hot)}
+.meter{height:8px;border-radius:4px;background:var(--line);margin:6px 0 24px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--hot);transition:width .2s}button:disabled{opacity:.45;cursor:default}[hidden]{display:none!important}.time small{display:block}
+.maker{margin-top:14px}.maker p{margin:10px 0 0}.maker img{display:block;width:180px;height:180px;object-fit:contain;margin-top:8px}.maker .chips{margin-top:10px;gap:8px}.maker .chips button{background:transparent;color:inherit;border:1.5px solid var(--ink);padding:6px 12px}.maker .chips [aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:var(--on)}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 26px}.nav button{background:transparent;color:inherit;border:1.5px solid var(--line);padding:6px 14px 6px 8px;display:flex;align-items:center;gap:8px;font-weight:500}.nav button[aria-current]{border-color:var(--ink);background:var(--field);font-weight:600}
+.nav i{font-style:normal;font-size:14px;font-weight:600;display:grid;place-items:center;width:28px;height:28px;border-radius:14px;border:1.5px solid var(--ink)}.nav .ok i{background:var(--hot);border-color:var(--hot);color:var(--on)}.nav .skip{text-decoration:line-through}
+.step h3{font-size:22px;margin-bottom:6px}.step h4{font-size:16px;margin:26px 0 4px}.step .grid{max-width:640px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.step .maker{margin-top:8px}
+.looks{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));max-width:760px;margin:12px 0 0}.looks figure{margin:0}.looks svg{display:block;width:100%;background:var(--field);border-radius:8px}.looks figcaption{font-size:14px;margin-top:6px}.looks b{display:block}
+.warn{border:1.5px solid var(--hot);border-radius:8px;padding:10px 14px}
+.lib{grid-template-columns:minmax(0,20em) minmax(0,1fr) 7em}.lib i{background:linear-gradient(90deg,var(--hot) var(--p),var(--line) var(--p))!important}.lib[aria-pressed=true] span:first-child{font-weight:600}
+@media(max-width:600px){.lib{grid-template-columns:minmax(0,1fr) auto}.lib i{grid-column:1/-1;grid-row:2;height:10px}}
+.sum{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:18px 0 0;font-weight:600;max-width:none}#msg:empty{display:none}#msg{margin:14px 0 0;font-weight:600}ol{padding-left:1.3em;max-width:68ch}
+#notes p{border:1.5px solid var(--hot);border-radius:8px;padding:10px 14px;margin-top:12px}
+.two{display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+@media(max-width:600px){.strand{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding-block:6px}.track{grid-column:1/-1;grid-row:2}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7em minmax(0,1fr);border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:400;color:var(--soft)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header class="band sun">
+<h1>Bambu profile tuner</h1>
+<div class="grid">
+<label>Printer<select id="model"></select></label>
+<label>Nozzle<select id="nozzle"></select></label>
+<label>Hotend<select id="slot"></select></label>
+<label>Filament<select id="filament"></select></label>
+<label>Starting profile<select id="process"></select></label>
+<label id="plateL" hidden>Build plate<select id="plate"></select></label>
+</div>
+<div class="row"><label class="file"><input type="file" id="load" accept=".json,application/json">Load my own preset</label><span class="soft">A process or filament .json exported from Bambu Studio</span></div>
+<p id="msg" role="status"></p><p id="plateW" class="warn" role="status" hidden style="margin:14px 0 0"></p>
+<p id="sum" class="sum" role="status" hidden><span id="sumT"></span> <button class="ghost" id="sumB">See result</button></p>
+</header>
+
+<main>
+<section class="band panel" id="guide"><h2 id="gT" tabindex="-1"></h2><p id="gS"></p><nav class="nav" id="gNav" aria-label="Test prints"></nav><div id="steps"></div>
+<div id="gDone" hidden><p id="gDoneT"></p><div class="row"><button id="gInstall">Go to install</button><button class="ghost" id="gOther" hidden></button></div></div>
+<div class="row" id="gRow"><button id="gNext"></button><button class="ghost" id="gSkip"></button></div></section>
+
+<section class="band"><h2>Your filaments</h2><p>Each printer, nozzle, hotend and filament keeps its own results. Choose one to work on it.</p>
+<div id="lib"></div>
+<div class="row"><button class="ghost" id="backup">Back up results</button><label class="file"><input type="file" id="restore" accept=".json,application/json">Restore a backup</label><button class="ghost" id="clear">Clear these results</button></div>
+<p class="soft" id="libS" role="status" style="margin-top:12px"></p></section>
+<section class="band panel" id="auto" hidden><h2 id="aT">Finding your setup</h2><p id="aS" role="status"></p>
+<div class="meter" id="aBar"><i></i></div>
+<div class="two"><div><h3>Speed settings tried</h3><div id="aGoals"></div></div><div><h3>Infill patterns tried</h3><p class="soft" id="aNote"></p><div id="aFill"></div></div></div>
+<div class="row"><button id="aInstall" disabled>Install in Bambu Studio</button><button class="ghost" id="aAgain">Tune again</button><label class="file"><input type="file" id="aModel" accept=".stl,.3mf">Tune for my own model</label></div>
+<p id="aDone" role="status" style="margin-top:12px;font-weight:600"></p></section>
+<section class="band sun"><h2>Speed and quality</h2><p>Slide towards quality for a better finish or towards speed for a shorter print.</p>
+<div class="goal"><label for="goal" class="ends"><span>Quality</span><span id="goalName"></span><span>Speed</span></label><input type="range" id="goal" min="0" max="100" step="5"></div>
+<div class="big"><div><b id="kTime"></b><span id="kTimeL"></span></div><div><b id="kFlow"></b><span id="kFlowL"></span></div><div><b id="kTests"></b><span>calibration tests entered</span></div></div>
+<div id="strands"></div>
+<p class="soft" style="margin-top:12px">Speeds in mm/s. The upright tick is your starting profile. The striped zone is faster than this filament can melt, so the slicer slows those moves whatever you set.</p>
+</section>
+
+<section class="band"><h2>What looks wrong on your print?</h2><p>Tick only what you can see. Fix one or two things, reprint, then come back.</p><div class="chips" id="chips"></div><div id="notes"></div></section>
+
+<section class="band panel two" id="est"><div><h2>What each profile costs in time</h2><p>Estimated time for a plain box at your current goal. Finer layers look better and take longer. Choose a row to start from that profile.</p><div id="times"></div></div>
+<div><h3>Box size, mm</h3><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label>Length<input id="px" inputmode="decimal"></label><label>Width<input id="py" inputmode="decimal"></label><label>Height<input id="pz" inputmode="decimal"></label></div>
+<p class="soft" style="margin-top:14px">This is a simple model of walls, infill, acceleration and cooling. Use it to compare profiles; the slicer has the real time.</p><p id="cool" style="font-weight:600"></p></div></section>
+
+<section class="band sun"><h2>Save the tuned preset</h2>
+<label style="max-width:520px">Preset name<input id="name" maxlength="80"></label>
+<div class="row"><button id="saveP">Save process preset</button><button id="saveF">Save filament preset</button><button class="ghost" id="copy">Copy process preset</button></div>
+<p id="saved" role="status" style="margin-top:12px;font-weight:600"></p>
+<ol><li>In Bambu Studio, choose File, Import, Import Configs and pick the saved files.</li><li>Select the new presets with the same printer and nozzle chosen.</li><li>Print one small part before a long job.</li></ol></section>
+
+<section class="band"><h2 id="chgT"></h2><p>Everything else in your starting profile, such as supports, infill and wall count, stays as it is.</p>
+<table class="stack"><thead><tr><th>Setting</th><th>Before</th><th>Tuned</th><th>Reason</th></tr></thead><tbody id="chg"></tbody></table>
+<p class="soft" id="ver" style="margin-top:20px"></p></section>
+</main>
+<script src="profiles.js"></script><script src="tuner.js"></script>
+<script>{
+const T = Tuner, D = T.D, $ = i => document.getElementById(i), KEY = 'bambu-tuner-1';
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const DEF = { model: 'Bambu Lab X2D', nozzle: '0.4', slot: 0, filament: null, process: null, goal: 50, part: { x: 80, y: 60, z: 40 }, tests: {}, sym: {}, own: {}, infill: null, prints: {}, skip: {}, at: {}, plate: null };
+let busy = false, S = structuredClone(DEF), undo = null, name = null, R, C, dl = null;
+const LABEL = { outer_wall_speed: 'Outer wall speed', inner_wall_speed: 'Inner wall speed', top_surface_speed: 'Top surface speed', internal_solid_infill_speed: 'Internal solid infill speed', sparse_infill_speed: 'Sparse infill speed', gap_infill_speed: 'Gap infill speed', initial_layer_speed: 'First layer speed', initial_layer_infill_speed: 'First layer infill speed', default_acceleration: 'Normal printing acceleration', outer_wall_acceleration: 'Outer wall acceleration', top_surface_acceleration: 'Top surface acceleration', overhang_2_4_speed: 'Overhang speed, 25 to 50%', overhang_3_4_speed: 'Overhang speed, 50 to 75%', overhang_4_4_speed: 'Overhang speed, 75 to 100%', top_shell_layers: 'Top shell layers', infill_wall_overlap: 'Infill/wall overlap', seam_position: 'Seam position', sparse_infill_pattern: 'Sparse infill pattern', brim_type: 'Brim type', brim_width: 'Brim width', elefant_foot_compensation: 'Elephant foot compensation', xy_contour_compensation: 'X-Y contour compensation', xy_hole_compensation: 'X-Y hole compensation', filament_max_volumetric_speed: 'Max volumetric speed', nozzle_temperature: 'Nozzle temperature', nozzle_temperature_initial_layer: 'First layer nozzle temperature', filament_flow_ratio: 'Flow ratio', filament_retraction_length: 'Retraction length' };
+const unit = k => /acceleration/.test(k) ? ' mm/s²' : /volumetric/.test(k) ? ' mm³/s' : /speed/.test(k) ? ' mm/s' : /temperature/.test(k) ? ' °C' : /compensation|brim_width|retraction_length/.test(k) ? ' mm' : '';
+const MK = Object.keys(D.machines), mach = () => MK.find(k => D.machines[k].model === S.model && D.machines[k].nozzle === S.nozzle);
+const opts = (el, arr, val) => { el.innerHTML = arr.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join(''); el.value = val; };
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const short = n => n.replace(/ @.*/, '');
+const time = s => { const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+
+const PLATES = [['Cool Plate', 'Cool Plate', 'cool_plate_temp'], ['Engineering Plate', 'Engineering Plate', 'eng_plate_temp'], ['High Temp Plate', 'Smooth PEI / High Temp Plate', 'hot_plate_temp'], ['Textured PEI Plate', 'Textured PEI Plate', 'textured_plate_temp'], ['Supertack Plate', 'Cool Plate SuperTack', 'supertack_plate_temp'], ['3D Effect Plate', '3D Effect Plate', 'effect_plate_temp']];
+// Make the choices valid for the chosen printer, then load the presets
+function resolve() {
+  const models = [...new Set(MK.map(k => D.machines[k].model))].sort();
+  if (!models.includes(S.model)) S.model = models[0];
+  const noz = MK.filter(k => D.machines[k].model === S.model).map(k => D.machines[k].nozzle).sort();
+  if (!noz.includes(S.nozzle)) S.nozzle = noz.includes('0.4') ? '0.4' : noz[0];
+  const M = D.machines[mach()], ownP = S.own.process, ownF = S.own.filament;
+  const pi = ownP ? T.byName(D.P, ownP.inherits) : -1, fi = ownF ? T.byName(D.F, ownF.inherits) : -1;
+  const okP = M.p.includes(pi), okF = M.f.includes(fi);
+  const pick = (cur, own, rows, ids, def) => cur === 'own' && own ? 'own' : ids.some(i => rows[i][0] === cur) ? cur : ids.some(i => rows[i][0] === def) ? def : rows[ids[0]][0];
+  S.process = pick(S.process, okP, D.P, M.p, M.process); S.filament = pick(S.filament, okF, D.F, M.f, M.filament);
+  const stock = T.proc(S.process === 'own' ? pi : T.byName(D.P, S.process)), base = T.overlay(stock, S.process === 'own' ? ownP : null);
+  const fstock = T.fil(S.filament === 'own' ? fi : T.byName(D.F, S.filament)), filament = T.overlay(fstock, S.filament === 'own' ? ownF : null);
+  const slots = T.slots(stock); if (!slots[S.slot]) S.slot = 0;
+  C = { M, stock, base, fstock, filament, slots };
+  opts($('model'), models.map(m => [m, m.replace('Bambu Lab ', '')]), S.model); opts($('nozzle'), noz.map(n => [n, n + ' mm']), S.nozzle);
+  const beds = PLATES.filter(p => !(M.noplate || []).includes(p[0])); if (!beds.some(p => p[0] === S.plate)) S.plate = beds.some(p => p[0] === M.plate) ? M.plate : beds.some(p => p[0] === 'Textured PEI Plate') ? 'Textured PEI Plate' : beds[0][0];
+  opts($('plate'), beds, S.plate); const bad = !(T.num(T.at(filament[beds.find(p => p[0] === S.plate)[2]], 0)) > 0);
+  $('plateL').hidden = !window.LOCAL; $('plateW').hidden = !window.LOCAL || !bad; $('plateW').textContent = `${short(filament.n)} can't be printed on this plate. Choose another build plate, and put that one on the printer.`;
+  opts($('slot'), slots.map(s => [s.i, s.label]), S.slot);
+  opts($('process'), [...(okP ? [['own', 'Mine: ' + ownP.name]] : []), ...M.p.map(i => [D.P[i][0], short(D.P[i][0])])], S.process);
+  opts($('filament'), [...(okF ? [['own', 'Mine: ' + ownF.name]] : []), ...M.f.map(i => [D.F[i][0], short(D.F[i][0])]).sort((a, b) => a[1].localeCompare(b[1]))], S.filament);
+}
+// ---- The eight tests, in the order they build on each other ----
+const P = 'fill="none" stroke="var(--hot)" stroke-linecap="round"', DARK = 'stroke="var(--field)" stroke-opacity=".55" fill="none"', INK = 'stroke="var(--ink)" stroke-width="1.5" fill="none"';
+const svg = x => `<svg viewBox="0 0 120 80" aria-hidden="true">${x}</svg>`, seq = (a, b, d, f) => { let o = ''; for (let i = a; i <= b; i += d) o += f(i); return o; };
+const rows = (a, b, x1, x2, w = 7, more = '') => `<path ${P} stroke-width="${w}" ${more} d="${seq(a, b, 8, y => `M${x1} ${y}H${x2}`)}"/>`;
+const tower = bridge => rows(16, 72, 22, 36) + rows(16, 72, 84, 98) + bridge;
+const slab = x => `<rect x="14" y="10" width="92" height="60" rx="3" fill="var(--hot)"/>` + x, text = (x, y, t) => `<text x="${x}" y="${y}" font-size="10" fill="var(--ink)" text-anchor="middle">${t}</text>`;
+const DRAW = {
+  cold: svg(rows(12, 36, 26, 40) + rows(12, 36, 88, 102) + rows(52, 68, 22, 36) + rows(52, 68, 84, 98) + `<path ${P} stroke-width="7" d="M40 12H88"/>`),
+  temp: svg(tower(`<path ${P} stroke-width="7" d="M36 16H84"/>`)),
+  hot: svg(tower(`<path ${P} stroke-width="7" d="M36 16Q60 38 84 16"/><path ${P} stroke-width="1" d="M36 40Q60 48 84 42M36 56Q60 60 84 50M58 28V44M66 26V36"/>`)),
+  klow: svg(`<path ${P} stroke-width="12" stroke-linejoin="round" d="M30 72V20H108"/><circle cx="29" cy="19" r="13" fill="var(--hot)"/>`),
+  k: svg(`<path ${P} stroke-width="12" stroke-linecap="butt" d="M30 74V20H110"/>`),
+  khigh: svg(`<path ${P} stroke-width="12" d="M30 72V42M52 20H108"/><path ${P} stroke-width="4" stroke-dasharray="5 7" d="M30 38Q30 20 48 20"/>`),
+  less: svg(`<svg x="14" y="10" width="92" height="60" viewBox="0 0 92 60"><path ${P} stroke-width="5" d="${seq(-60, 92, 11, x => `M${x} 60L${x + 60} 0`)}"/></svg>`),
+  flow: svg(slab(`<path ${DARK} stroke-width=".8" d="${seq(24, 96, 12, x => `M${x} 11V69`)}"/>`)),
+  more: svg(slab(`<svg x="14" y="10" width="92" height="60" viewBox="0 0 92 60"><path ${DARK} stroke-width="4" d="${seq(-60, 92, 13, x => `M${x} 60Q${x + 24} 38 ${x + 30} 30T${x + 60} 0`)}"/></svg>`)),
+  wall: svg(rows(12, 68, 20, 100)),
+  rough: svg(rows(36, 68, 20, 92) + `<path ${P} stroke-width="5" stroke-dasharray="9 9" d="M20 28H92M24 20H92M20 12H88"/><path ${INK} d="M106 32V72M102 32H110M102 72H110"/>`),
+  lines: svg(slab(`<path ${DARK} stroke-width="1.6" d="${seq(20, 102, 5, x => `M${x} 10V70`)}"/>`)), clean: svg(slab('')),
+  hair: svg(tower(`<path ${P} stroke-width="1" d="M36 20Q60 30 84 22M36 30Q58 40 84 34M36 44Q64 50 84 46M36 58Q56 64 84 56M36 36Q50 38 62 46"/>`)), posts: svg(tower('')),
+  top: svg(`<path fill="var(--hot)" fill-rule="evenodd" d="M34 8H86V60H34ZM60 21a13 13 0 1 0 .1 0Z"/><path ${INK} d="M34 67H86M34 64V70M86 64V70M93 8V60M90 8H96M90 60H96M47 34H73M47 31V37M73 31V37"/>` + text(60, 78, 'X') + text(104, 38, 'Y') + text(60, 30, 'hole')),
+  side: svg(`<path fill="var(--hot)" d="M34 10H86V62L91 72H29L34 62Z"/><path ${INK} d="M18 36H32M102 36H88M27 32L32 36L27 40M93 32L88 36L93 40"/>`),
+};
+const FLOWPICS = [['less', 'Too little', 'Gaps between the lines'], ['flow', 'Right', 'Flat and smooth'], ['more', 'Too much', 'Ridges you can feel']];
+const STEPS = [
+  { k: 'temp', name: 'Temperature', print: 'A tower of blocks, each printed at a different temperature.', look: "Try to snap each block by hand, then check the bridges and overhangs. Choose the cleanest block that won't snap.", pics: [['cold', 'Too cold', 'Layers split when you bend it'], ['temp', 'Right', 'Strong, with a flat bridge'], ['hot', 'Too hot', 'Sagging and strings']], ask: [['temp', 'Best temperature, °C']] },
+  { k: 'k', name: 'Flow dynamics', print: 'A block where one setting, called K, rises with height. Turn off flow dynamics calibration in the print window when you start this one.', look: 'Look at the corners. Find the height where they are sharpest and measure it from the plate.', pics: [['klow', 'Too low', 'Corners bulge'], ['k', 'Right', 'Corners are sharp'], ['khigh', 'Too high', 'Corners are thin or broken']], ask: [['kH', 'Sharpest at, mm'], ['kStep', 'K per mm', '0.002']] },
+  { k: 'flow1', name: 'Flow rate 1', print: 'Nine numbered blocks, each with a different amount of plastic.', look: 'Rub a finger over the top of each block. Choose the smoothest one.', pics: FLOWPICS, ask: [['flow1', 'Smoothest block', 'e.g. 5']] },
+  { k: 'flow2', name: 'Flow rate 2', print: 'Ten numbered blocks in smaller steps around your last answer.', look: 'The differences are finer this time. Choose the smoothest top again.', pics: FLOWPICS, ask: [['flow2', 'Smoothest block', 'e.g. -3']] },
+  { k: 'flow', name: 'Maximum flow', print: 'One thin wall that prints faster and faster towards the top.', look: 'Find the lowest point where the wall turns rough, thin or dull. Measure its height from the plate. If it is good all the way up, enter the full height.', pics: [['wall', 'Good', 'Smooth and even'], ['rough', 'Too fast', 'Rough or broken. Measure to where it starts']], ask: [['mvsH', 'Went bad at, mm'], ['mvsStart', 'Start, mm³/s', '5'], ['mvsStep', 'Step per mm', '0.5'], ['margin', 'Safety margin, %', '10']] },
+  { k: 'vfa', name: 'Vertical lines', print: 'A tower where the outer wall gets faster every 5 mm.', look: 'Tilt it under a light. Choose the fastest band with no fine vertical lines.', pics: [['clean', 'Good', 'An even surface'], ['lines', 'Bad', 'Fine vertical lines']], ask: [['vfa', 'Fastest clean speed, mm/s']] },
+  { k: 'retract', name: 'Retraction', print: 'Two posts, with retraction rising every 5 mm. Dry the filament first, because damp filament strings at any setting.', look: 'Look between the posts. Choose the lowest band with no strings.', pics: [['hair', 'Too short', 'Strings between the posts'], ['posts', 'Right', 'Nothing between them']], ask: [['retract', 'Retraction length, mm']] },
+  { k: 'size', name: 'Size check', print: 'A 20 mm cube with a 10 mm hole, printed with your starting profile.', look: 'Let it cool, then measure with calipers.', pics: [['top', 'Three measurements', 'Both sides and the hole'], ['side', 'Stay above the first layers', 'They are often a little wider']], ask: [['cubeX', 'Cube X, mm'], ['cubeY', 'Cube Y, mm'], ['hole', 'Hole, mm']] },
+];
+$('steps').innerHTML = STEPS.map(s => `<section class="step" id="st-${s.k}" hidden><h3>${s.name}</h3><p class="warn" id="sw-${s.k}" hidden></p>
+<h4>1. Print it</h4><p>${s.print}</p><div class="maker" id="mk-${s.k}" hidden><button data-print="${s.k}"></button><p class="soft" id="mi-${s.k}" role="status"></p><img id="im-${s.k}" alt="" hidden></div>
+<h4>2. Look at it</h4><p>${s.look}</p><div class="looks">${s.pics.map(p => `<figure>${DRAW[p[0]]}<figcaption><b>${p[1]}</b>${p[2]}</figcaption></figure>`).join('')}</div>
+<h4>3. Give your answer</h4><div class="maker"><div class="chips" id="mb-${s.k}"></div></div><div class="grid" style="margin-top:12px">${s.ask.map(([t, l, ph]) => `<label>${l}<input id="t-${t}" data-t="${t}" inputmode="${/^flow/.test(t) ? 'text' : 'decimal'}"${ph ? ` placeholder="${ph}"` : ''}></label>`).join('')}</div><output id="o-${s.k}"></output></section>`).join('');
+const has = (t, k) => T.num(t?.[k]) !== null;
+const isDone = (k, t) => k === 'size' ? has(t, 'cubeX') && has(t, 'cubeY') && has(t, 'hole') : has(t, { k: 'kH', flow: 'mvsH' }[k] || k);
+const count = c => STEPS.filter(s => isDone(s.k, S.tests[c])).length, skips = c => (S.skip[c] || []).filter(k => !isDone(k, S.tests[c]));
+let view = null, viewFor = ''; // the step on screen; null follows the next unfinished one
+const nextStep = (after = -1) => { const c = combo(), open = (s, i) => i > after && !isDone(s.k, S.tests[c]) && !(S.skip[c] || []).includes(s.k); const i = STEPS.findIndex(open); return i >= 0 ? i : STEPS.findIndex((s, j) => open(s, j + STEPS.length)); };
+function guide() {
+  const c = combo(), t = S.tests[c]; if (viewFor !== c) { view = null; viewFor = c; }
+  if (view === null) view = nextStep(); // -1 means everything is done or skipped
+  const n = count(c), sk = skips(c), fil = short(c.split('|').slice(3).join('|'));
+  $('gT').textContent = n + sk.length === STEPS.length ? fil + ' is tuned' : n ? 'Next test for ' + fil : 'Tune ' + fil + ' step by step';
+  $('gS').textContent = `${n} of ${STEPS.length} done` + (sk.length ? `, ${sk.length} skipped` : '') + (n ? '.' : '. Each test builds on the one before, so take them in order. You can stop any time and carry on later.');
+  $('gNav').innerHTML = STEPS.map((s, i) => { const d = isDone(s.k, t), k = sk.includes(s.k); return `<button data-i="${i}" class="${d ? 'ok' : k ? 'skip' : ''}"${i === view ? ' aria-current="step"' : ''} aria-label="${s.name}${d ? ', done' : k ? ', skipped' : ''}"><i>${d ? '✓' : i + 1}</i>${s.name}</button>`; }).join('');
+  STEPS.forEach((s, i) => { $('st-' + s.k).hidden = i !== view;
+    const miss = STEPS.slice(0, i).filter(x => !isDone(x.k, t) && !sk.includes(x.k)).map(x => x.name), w = $('sw-' + s.k), b = document.querySelector(`[data-print=${s.k}]`);
+    w.hidden = !miss.length || isDone(s.k, t); w.textContent = `Not done yet: ${miss.join(', ')}. This print uses those answers, so it works best after them.`;
+    if (!b.disabled) { const d = isDone(s.k, t), lost = s.k === 'flow1' && (d || isDone('flow2', t)) ? 'both flow rate answers' : d ? 'this answer' : ''; b.textContent = lost ? `Print it again (clears ${lost})` : S.prints[c]?.[s.k] ? 'Make it again' : 'Make test print'; b.className = d ? 'ghost' : ''; } });
+  const cur = STEPS[view], after = nextStep(view), done = view < 0; $('gDone').hidden = !done; $('gRow').hidden = done;
+  if (done) {
+    $('gDoneT').textContent = (has(t, 'kH') ? 'Your presets below include every answer except K, which you save in Bambu Studio yourself (see Flow dynamics). ' : 'Your presets include every answer. ') + 'Install them, then print one small part before a long job.';
+    const o = library().find(x => x.key !== c && x.n < STEPS.length && x.can); $('gOther').hidden = !o; if (o) { $('gOther').textContent = 'Tune ' + o.name + ' next'; $('gOther').dataset.key = o.key; }
+  } else {
+    const d = isDone(cur.k, t), last = after === view || after < 0; $('gNext').disabled = !d; $('gNext').textContent = !d ? 'Next test' : last ? 'Finish' : 'Next: ' + STEPS[after].name;
+    $('gSkip').hidden = d; $('gSkip').textContent = sk.includes(cur.k) ? "Don't skip this test" : 'Skip this test';
+  }
+}
+const go = i => { view = i; guide(); $('gT').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); $('gT').focus({ preventScroll: true }); };
+$('gNav').onclick = e => { const b = e.target.closest('button'); if (b) { view = +b.dataset.i; guide(); } };
+$('gNext').onclick = () => go(nextStep(view));
+$('gSkip').onclick = () => { const c = combo(), k = STEPS[view].k, l = S.skip[c] || [], on = l.includes(k); S.skip[c] = on ? l.filter(x => x !== k) : [...l, k]; draw(); if (!on) go(nextStep(view)); };
+$('gInstall').onclick = () => { const e = window.LOCAL ? $('auto') : $('saveP').closest('section'); e.scrollIntoView({ block: 'start' }); (window.LOCAL ? $('aInstall') : $('saveP')).focus({ preventScroll: true }); };
+$('gOther').onclick = () => { openEntry($('gOther').dataset.key); go(nextStep()); };
+
+// ---- Results for every filament ----
+let OWN = [], LOADED = [], ready = false, saved = {}, queue = {}, saveT = 0;
+const nameOf = k => k.split('|').slice(3).join('|');
+function library() { // everything with results, what is loaded in Bambu Studio, and the current choice
+  const here = combo(), keys = new Set([here]);
+  for (const k of new Set([...Object.keys(S.tests), ...Object.keys(S.prints), ...Object.keys(S.skip)])) if (Object.values(S.tests[k] || {}).some(Boolean) || Object.keys(S.prints[k] || {}).length || S.skip[k]?.length) keys.add(k);
+  for (const l of LOADED) if (![...keys].some(k => k.startsWith(l.key.split('|').slice(0, 2).join('|') + '|') && nameOf(k) === l.name)) keys.add(l.key);
+  return [...keys].map(key => { const [model, nozzle, slot] = key.split('|'), M = D.machines[MK.find(k => D.machines[k].model === model && D.machines[k].nozzle === nozzle)], fil = nameOf(key);
+    const hot = M && T.slots(T.proc(M.p[0])), can = !!M && (T.byName(D.F, fil) >= 0 || S.own.filament?.name === fil || OWN.some(o => o.kind === 'filament' && o.preset.name === fil));
+    return { key, name: short(fil), where: [model.replace('Bambu Lab ', ''), nozzle + ' mm', hot?.length > 1 ? hot[slot]?.label : ''].filter(Boolean).join(', '), n: count(key), can }; }).sort((a, b) => (b.where === a.where ? 0 : a.where < b.where ? -1 : 1) || a.name.localeCompare(b.name));
+}
+function drawLib() {
+  const c = combo(); $('lib').innerHTML = library().map(x => `<button class="time lib" data-key="${esc(x.key)}" aria-pressed="${x.key === c}"${x.can ? '' : ' disabled'}><span>${esc(x.name)}<small>${esc(x.where)}${x.can ? '' : '. This preset is not on this PC'}</small></span><i style="--p:${x.n / STEPS.length * 100}%"></i><span>${x.n} of ${STEPS.length}</span></button>`).join('');
+}
+function openEntry(key) {
+  const [model, nozzle, slot] = key.split('|'), fil = nameOf(key), own = [S.own.filament, ...OWN.filter(o => o.kind === 'filament').map(o => o.preset)].find(p => p?.name === fil);
+  if (S.model !== model || S.nozzle !== nozzle) S.process = null;
+  S.model = model; S.nozzle = nozzle; S.slot = +slot; if (T.byName(D.F, fil) >= 0) S.filament = fil; else if (own) { S.own.filament = own; S.filament = 'own'; }
+  S.infill = null; undo = null; $('clear').textContent = 'Clear these results'; all();
+}
+$('lib').onclick = e => { const b = e.target.closest('button'); if (b && !busy) openEntry(b.dataset.key); };
+const TK = new Set([...STEPS.flatMap(s => s.ask.map(a => a[0])), 'cubeN', 'holeN']), SK = STEPS.map(s => s.k), num = v => typeof v === 'number' && isFinite(v);
+function tidy(e) { // a saved file can come from anywhere, so keep only values of the expected kind
+  const o = { tests: {}, prints: {}, sym: [], skip: [], at: num(e?.at) ? e.at : 0 };
+  for (const [k, v] of Object.entries(e?.tests || {})) if (TK.has(k) && String(v).length < 20 && (v === '' || T.num(v) !== null)) o.tests[k] = String(v);
+  for (const k of SK) { const p = e?.prints?.[k]; if (!p) continue; const q = {}; for (const f of ['start', 'step', 'end', 'height', 'sec']) if (num(p[f])) q[f] = p[f];
+    if (Array.isArray(p.bands)) q.bands = p.bands.slice(0, 40).map(b => Object.fromEntries(['v', 'z0', 'z1'].filter(f => num(b?.[f])).map(f => [f, b[f]]))).filter(b => 'v' in b); o.prints[k] = q; }
+  if (Array.isArray(e?.sym)) o.sym = e.sym.filter(x => T.SYMPTOMS.some(y => y[0] === x)); if (Array.isArray(e?.skip)) o.skip = e.skip.filter(x => SK.includes(x));
+  return o;
+}
+const entry = c => tidy({ tests: S.tests[c], prints: S.prints[c], sym: S.sym[c], skip: S.skip[c] }), print = e => JSON.stringify([e.tests, e.prints, e.sym, e.skip]), EMPTY = print(tidy({}));
+const put = (c, e) => { S.tests[c] = e.tests; S.prints[c] = e.prints; S.sym[c] = e.sym; S.skip[c] = e.skip; S.at[c] = e.at; saved[c] = print(e); };
+const everything = () => Object.fromEntries([...new Set([S.tests, S.prints, S.sym, S.skip].flatMap(Object.keys))].map(c => [c, { ...entry(c), at: S.at[c] || 0 }]).filter(([, e]) => print(e) !== EMPTY));
+function merge(entries, restoring) { // the newer answer wins; restoring also fills in anything cleared since. Returns how many came in and how many stayed
+  let took = 0, kept = 0;
+  for (const [c, raw] of Object.entries(entries || {})) { if (c.split('|').length < 4) continue; const e = tidy(raw), now = print(entry(c)); if (now === print(e)) { S.at[c] = Math.max(S.at[c] || 0, e.at); saved[c] = now; } else if (now === EMPTY && (restoring || !S.at[c]) || e.at > (S.at[c] || 0) || restoring && e.at === S.at[c]) { if (restoring) e.at = Date.now(); put(c, e); took++; } else { kept++; if (e.at === (S.at[c] || 0)) S.at[c] = Date.now(); } } // same stamp but different: changed here by an early version that did not stamp
+  return { took, kept };
+}
+const libSay = t => { $('libS').textContent = t; }, HOMEMSG = () => libSay(window.LOCAL ? 'Saved on this PC as you go, so any browser shows the same results.' : 'Kept in this browser. Back them up to use them in another one.');
+function keep() { // notice a change to the current filament, stamp it and send it to the file
+  const c = combo(), now = print(entry(c)); if ((saved[c] ?? EMPTY) === now) return;
+  if (!ready && window.LOCAL) return; saved[c] = now; S.at[c] = Date.now(); if (window.LOCAL) send({ [c]: { ...entry(c), at: S.at[c] } });
+}
+function send(entries) { Object.assign(queue, entries); clearTimeout(saveT); saveT = setTimeout(flush, 300); }
+async function flush(last) {
+  clearTimeout(saveT); const q = queue; if (!Object.keys(q).length) return; queue = {};
+  try { await api('save', { entries: q }, {}, last === true); HOMEMSG(); } catch (e) { queue = { ...q, ...queue }; libSay('Not saved to the file yet: ' + e.message); if (last !== true) saveT = setTimeout(flush, 5000); }
+}
+addEventListener('pagehide', () => flush(true));
+async function openResults() {
+  try {
+    const r = await api('results'), before = everything(); merge(r.entries); ready = true;
+    send(Object.fromEntries(Object.entries(before).filter(([c]) => print(entry(c)) !== print(tidy(r.entries[c])) || !r.entries[c]).map(([c]) => [c, { ...entry(c), at: S.at[c] || 0 }]))); // answers this browser had first
+    HOMEMSG(); if (r.damaged) libSay('The results file was damaged, so a new one was started. The old one is at ' + r.damaged);
+  } catch (e) { libSay('Results are only kept in this browser for now: ' + e.message); }
+}
+$('backup').onclick = async () => { const e = everything(), n = Object.keys(e).length; if (!n) return libSay('There are no results to back up yet.');
+  try { await download('bambu-tuner-results-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ app: 'Bambu Tuner', format: 1, entries: e }, null, 1)); libSay(`Backed up results for ${n} ${n === 1 ? 'filament' : 'filaments'}. On another PC, open Bambu Tuner and choose Restore a backup.`); } catch { libSay('The backup was not saved.'); } };
+$('restore').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { let d; try { d = JSON.parse(await f.text()); } catch {} if (d?.app !== 'Bambu Tuner' || typeof d.entries !== 'object' || !d.entries) throw Error('That file is not a Bambu Tuner backup.'); if (d.format > 1) throw Error('That backup is from a newer Bambu Tuner.');
+    const { took, kept } = merge(d.entries, true); view = null; if (window.LOCAL && ready) { send(everything()); await flush(); } all(); libSay(`Restored results for ${took} ${took === 1 ? 'filament' : 'filaments'}.` + (kept ? ` Kept ${kept} that ${kept === 1 ? 'was' : 'were'} newer here.` : '')); } catch (x) { libSay(x.message); } };
+const combo = () => [S.model, S.nozzle, S.slot, S.filament === 'own' ? S.own.filament.name : S.filament].join('|');
+const tests = () => S.tests[combo()] || {}, syms = () => S.sym[combo()] || [];
+const baseName = () => S.process === 'own' ? S.own.process.name : short(S.process);
+const goalName = () => S.goal < 34 ? 'Quality' : S.goal > 66 ? 'Speed' : 'Balanced';
+
+function fields() { // values that the person types
+  const t = tests(), y = syms();
+  document.querySelectorAll('[data-t]').forEach(e => e.value = t[e.dataset.t] ?? '');
+  document.querySelectorAll('#chips input').forEach(e => e.checked = y.includes(e.value));
+  $('goal').value = S.goal; for (const a of 'xyz') $('p' + a).value = S.part[a];
+}
+function effective() { // blank start and step mean the defaults shown in the boxes
+  const t = { ...tests() }; if (t.mvsH) { t.mvsStart ||= '5'; t.mvsStep ||= '0.5'; } if (!t.margin) delete t.margin; return t;
+}
+function draw() {
+  const t = effective(), arg = { stock: C.stock, base: C.base, filament: C.filament, machine: C.M, slot: S.slot, goal: S.goal / 100, tests: t, symptoms: syms(), infill: S.infill };
+  R = T.tune(arg);
+  const minL = T.num(T.at(C.filament.slow_down_layer_time, 0)), before = T.estimate(C.base, {}, R.stockFlow, S.slot, minL, S.part), after = T.estimate(C.base, R.process, R.flow, S.slot, minL, S.part);
+  const d = Math.round((after.sec / before.sec - 1) * 100), q = R.tests;
+  $('goalName').textContent = goalName(); $('kTime').textContent = d === 0 ? 'Same' : Math.abs(d) + '%';
+  $('kTimeL').textContent = d === 0 ? 'print time as before (estimate)' : (d < 0 ? 'less' : 'more') + ' print time (estimate)';
+  $('kFlow').textContent = R.flow + ' mm³/s'; $('kFlowL').textContent = q.flow === null ? 'flow limit, not yet tested' : 'flow limit, from your test';
+  $('kTests').textContent = count(combo()) + ' of ' + STEPS.length;
+  const max = Math.max(...R.lines.map(l => Math.max(Math.min(l.cap * 1.1, l.cap + 60), l.tuned, Math.min(l.before, l.cap * 1.25)))), pc = v => Math.min(100, v / max * 100).toFixed(1);
+  $('strands').innerHTML = R.lines.map(l => `<div class="strand"><span>${l.name}</span><div class="track" role="img" aria-label="${l.name}: ${l.tuned}, was ${l.before}, flow limit ${Math.round(l.cap)} mm/s"><i style="width:${pc(l.cap)}%"></i><b style="width:${pc(l.tuned)}%"></b><u style="left:calc(${pc(l.before)}% - 3px)"></u></div><span>${l.before === l.tuned ? '' : l.before + ' → '}${l.tuned}</span></div>`).join('');
+  $('o-temp').textContent = q.temp === null ? '' : 'Prints at ' + R.temp + ' °C';
+  $('o-flow1').textContent = $('o-flow2').textContent = q.ratio === null ? '' : 'New flow ratio ' + q.ratio;
+  $('o-flow').textContent = q.flow === null ? '' : `Failed at ${q.rawFlow.toFixed(1)}, so using ${q.flow} mm³/s`;
+  $('o-vfa').textContent = q.vfa === null ? '' : 'Outer wall never goes above ' + q.vfa + ' mm/s';
+  $('o-k').textContent = q.k === null ? '' : `Your K is ${q.k}. Save it in Bambu Studio under Calibration, Flow Dynamics, Manage Result. Bambu printers ignore K in a preset, so it can't be installed for you.`;
+  $('o-retract').textContent = q.retract === null ? '' : 'Retracts ' + q.retract + ' mm';
+  $('o-size').textContent = [q.contour !== null && 'Outside ' + (q.contour > 0 ? '+' : '') + q.contour + ' mm per side', q.hole !== null && 'Holes ' + (q.hole > 0 ? '+' : '') + q.hole + ' mm per side'].filter(Boolean).join('. ');
+  $('notes').innerHTML = R.notes.map(n => `<p>${esc(n)}</p>`).join('');
+  // one bar per profile, each tuned to the same goal
+  const rows = C.M.p.map(i => T.proc(i));
+  const ts = rows.map(p => { const r = T.tune({ ...arg, stock: p, base: p }); return { n: p.n, h: T.num(p.layer_height), sec: T.estimate(p, r.process, r.flow, S.slot, minL, S.part).sec }; });
+  if (S.process === 'own') ts.push({ n: 'own', h: R.h, sec: after.sec });
+  const show = ts.sort((a, b) => a.h - b.h || b.sec - a.sec), top = Math.max(...show.map(x => x.sec));
+  $('times').innerHTML = show.map(x => `<button class="time" data-p="${esc(x.n)}" aria-pressed="${x.n === S.process}"><span>${x.n === 'own' ? 'Mine' : esc(short(x.n))}</span><i style="width:${(x.sec / top * 100).toFixed(1)}%"></i><span>${time(x.sec)}</span></button>`).join('');
+  $('cool').textContent = after.cooling ? `This box is so small that cooling sets the pace: each layer has to last ${minL} s. Print several at once to save time.` : '';
+  $('chgT').textContent = R.changes.length + (R.changes.length === 1 ? ' setting changes' : ' settings change');
+  $('chg').innerHTML = R.changes.map(c => `<tr><td data-l="Setting">${esc(LABEL[c.k] || c.k)}</td><td data-l="Before">${c.before === 'nil' ? 'Printer default' : esc(c.before ?? 'not set') + unit(c.k)}</td><td data-l="Tuned">${esc(c.after)}${unit(c.k)}</td><td data-l="Reason">${esc(c.why)}</td></tr>`).join('');
+  if (name === null) $('name').value = baseName().replace(/ - (Quality|Balanced|Speed) tuned$/, '') + ' - ' + goalName() + ' tuned';
+  $('saveF').disabled = !Object.keys(R.filament).length; $('saveF').style.opacity = $('saveF').disabled ? .45 : 1;
+  $('saveF').textContent = $('saveF').disabled ? 'No filament changes yet' : 'Save filament preset';
+  makers(); keep(); guide(); drawLib(); store(); if (window.LOCAL) recheck();
+}
+const all = () => { resolve(); fields(); draw(); };
+const build = kind => {
+  const own = S[kind] === 'own' ? S.own[kind] : null, n = $('name').value.trim() || 'Tuned preset';
+  return kind === 'process' ? T.exportPreset(kind, { name: n, parent: C.stock.n, stock: C.stock, delta: own, values: R.process, slot: S.slot })
+    : T.exportPreset(kind, { name: short(C.fstock.n) + ' - ' + n, parent: C.fstock.n, stock: C.fstock, delta: own, values: R.filament, slot: R.fs });
+};
+async function download(filename, data) {
+  if (dl) return dl.save({ filename, data }); if (window.claude) throw 0;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function save(kind) {
+  const data = build(kind), filename = JSON.parse(data).name.replace(/[^\w .@+-]/g, '_') + '.json';
+  try {
+    await download(filename, data);
+    $('saved').textContent = 'Saved ' + filename;
+  } catch { $('saved').textContent = 'The file was not saved. You can copy the process preset instead and paste it into a .json file.'; }
+}
+$('chips').innerHTML = T.SYMPTOMS.map(([k, l]) => `<label class="chip"><input type="checkbox" id="s-${k}" value="${k}">${l}</label>`).join('');
+$('ver').textContent = 'Stock values come from Bambu Studio presets ' + D.version + '. Goal settings are starting points based on them, not measured optimums; your test prints are what make them yours.';
+for (const k of ['model', 'nozzle', 'slot', 'filament', 'process', 'plate']) $(k).onchange = e => {
+  S[k] = k === 'slot' ? +e.target.value : e.target.value; if (k === 'model' || k === 'nozzle') { S.filament = S.process = null; S.slot = 0; }
+  S.infill = null; $('msg').textContent = ''; undo = null; $('clear').textContent = 'Clear these results'; all();
+};
+$('goal').oninput = e => { S.goal = +e.target.value; draw(); };
+document.querySelectorAll('[data-t]').forEach(e => e.oninput = () => { (S.tests[combo()] ||= {})[e.dataset.t] = e.value.replace(',', '.').trim(); draw(); });
+$('chips').onchange = () => { S.sym[combo()] = [...document.querySelectorAll('#chips :checked')].map(e => e.value); draw(); };
+for (const a of 'xyz') $('p' + a).oninput = e => { const v = T.num(e.target.value); if (v >= 5 && v <= 400) { S.part[a] = v; draw(); } };
+$('times').onclick = e => { const b = e.target.closest('button'); if (b) { S.infill = null; S.process = b.dataset.p; all(); } };
+$('name').oninput = e => { name = e.target.value || null; };
+$('clear').onclick = () => {
+  const c = combo(); view = null; if (undo) { S.tests[c] = undo[0]; S.sym[c] = undo[1]; S.skip[c] = undo[2]; S.prints[c] = undo[3]; undo = null; } else { undo = [tests(), syms(), S.skip[c] || [], S.prints[c] || {}]; for (const k of ['tests', 'sym', 'skip', 'prints']) delete S[k][c]; }
+  $('clear').textContent = undo ? 'Undo clear' : 'Clear these results'; fields(); draw();
+};
+$('load').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const r = T.readPreset(await f.text()), slot = r.kind === 'process' ? 'p' : 'f';
+    if (!D.machines[mach()][slot].includes(r.parent)) { const k = MK.find(m => D.machines[m][slot].includes(r.parent)); if (!k) throw Error('No printer in the list uses this preset.'); S.model = D.machines[k].model; S.nozzle = D.machines[k].nozzle; S.slot = 0; S.process = S.filament = null; }
+    S.infill = null; S.own[r.kind] = r.delta; S[r.kind] = 'own'; name = null; all();
+    $('msg').textContent = `Loaded "${r.delta.name}" as your ${r.kind === 'process' ? 'starting profile' : 'filament'}.`;
+  } catch (x) { $('msg').textContent = x.message; }
+  e.target.value = '';
+};
+$('saveP').onclick = () => save('process'); $('saveF').onclick = () => save('filament');
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(build('process')); $('saved').textContent = 'Process preset copied.'; } catch { $('saved').textContent = 'The browser blocked copying.'; } };
+// ---- Automatic mode: only when served by autotune.py on this computer ----
+const KINDS = ['temp', 'k', 'flow1', 'flow2', 'flow', 'vfa', 'retract', 'size'], pics = {};
+const HOW = { vfa: 'The slowest band is at the bottom. Each one is 5 mm tall.', retract: 'The shortest retraction is at the bottom. Each band is 5 mm tall.' };
+const PICK = { temp: b => b.v + ' °C', vfa: b => `${b.z0} to ${b.z1} mm: ${b.v} mm/s`, retract: b => `${b.z0} to ${b.z1} mm: ${b.v} mm`, flow1: b => (b.v > 0 ? '+' : '') + b.v, flow2: b => String(b.v) };
+function makers() { // what each finished test print means, with the answers to pick from
+  if (!window.LOCAL) return;
+  for (const k of KINDS) {
+    const p = S.prints[combo()]?.[k]; $('mk-' + k).hidden = false; $('mb-' + k).innerHTML = ''; const im = $('im-' + k), src = pics[combo() + k]; im.hidden = !src; if (src) { im.src = src; im.alt = 'Shape of this test print'; }
+    if (!p) { $('mi-' + k).textContent = ''; continue; }
+    $('mi-' + k).textContent = k === 'flow' ? `Flow rises from ${p.start} to ${p.end} mm³/s over ${p.height} mm. Start and step are filled in, so just enter the height where it failed.` : k === 'k' ? `K rises by ${p.step} for every mm of height. Raised marks show 10, 20, 30, 40 and 50 mm.` : HOW[k] || '';
+    if (p.bands) $('mb-' + k).innerHTML = (k.startsWith('flow') ? p.bands : [...p.bands].reverse()).map(b => `<button data-pick="${b.v}" aria-pressed="${T.num(tests()[k]) === b.v}">${PICK[k](b)}</button>`).join('');
+  }
+}
+let model = '', runId = 0, timer = 0, tried = null;
+const api = async (path, body, head = {}, keepalive = false) => {
+  const r = await fetch('/api/' + path, { method: 'POST', keepalive, headers: { 'X-Tuner': window.LOCAL, ...head }, body: body instanceof Blob ? body : JSON.stringify(body || {}) }).catch(() => { throw Error('Bambu Tuner has stopped. Open Bambu Tuner again, then reload this page.'); });
+  const j = await r.json(); if (!r.ok) throw Error(j.error); return j;
+};
+const stage = (t, s, p) => { $('aT').textContent = t; $('aS').textContent = s; $('aBar').firstChild.style.width = p + '%'; $('sum').hidden = false; $('sumT').textContent = p > 0 && p < 100 ? `${t}, ${Math.round(p)}% done` : t; $('sumB').hidden = p > 0 && p < 100; };
+$('sumB').onclick = () => $('auto').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+const job = tuned => api('slice', request(tuned));
+const request = tuned => { // what to slice: the starting profile as it is, or the tuned one
+  const v = C.slots[S.slot].variant, own = k => S[k] === 'own' ? S.own[k] : { name: 'x', from: 'User', inherits: (k === 'process' ? C.stock : C.fstock).n };
+  return { plate: S.plate, machine: mach(), extruder: T.list(C.stock.print_extruder_id || '1')[S.slot], volume: v.replace(/^(Direct Drive|Bowden) /, ''), model,
+    process: tuned ? { ...JSON.parse(build('process')), name: 'x', print_settings_id: 'x' } : own('process'), filament: tuned && Object.keys(R.filament).length ? { ...JSON.parse(build('filament')), name: 'x', filament_settings_id: ['x'] } : own('filament') };
+};
+const bars = (el, rows, on) => { const top = Math.max(...rows.map(r => r.sec)); $(el).innerHTML = rows.map(r => `<button class="time" data-v="${esc(r.v)}" aria-pressed="${r.v === on}"><span>${esc(r.l)}</span><i style="width:${(r.sec / top * 100).toFixed(1)}%"></i><span>${time(r.sec)}</span></button>`).join(''); };
+const showTimes = (a, b) => { const d = Math.round((b.sec / a.sec - 1) * 100); $('kTime').textContent = time(b.sec); $('kTimeL').textContent = `sliced time, was ${time(a.sec)}` + (d ? ` (${Math.abs(d)}% ${d < 0 ? 'less' : 'more'})` : ''); };
+const PAT = { grid: 'Grid', gyroid: 'Gyroid', crosshatch: 'Cross hatch', adaptivecubic: 'Adaptive cubic', cubic: 'Cubic', rectilinear: 'Rectilinear', honeycomb: 'Honeycomb', '3dhoneycomb': '3D honeycomb', triangles: 'Triangles', 'tri-hexagon': 'Tri-hexagon', line: 'Line' };
+const pat = p => PAT[p] || p;
+function paint() { if (!tried) return; bars('aGoals', tried.goals, S.goal); if (tried.fills.length) bars('aFill', tried.fills, S.infill || C.base.sparse_infill_pattern); }
+// Any later change (slider, tests, defects) is sliced again so the time shown stays real
+function recheck() {
+  if (busy) return; const id = ++runId; clearTimeout(timer); $('aInstall').disabled = true; paint();
+  timer = setTimeout(async () => { try { const a = await job(false), b = await job(true); if (id === runId && !busy) { showTimes(a, b); $('aInstall').disabled = !R.changes.length; $('aS').textContent = 'Sliced with your latest changes.'; } } catch (e) { if (id === runId) $('aS').textContent = e.message; } }, 500);
+}
+async function auto() {
+  if (busy) return; busy = true; runId++; tried = null; S.infill = null; $('aInstall').disabled = $('aAgain').disabled = true; $('aDone').textContent = $('aGoals').innerHTML = $('aFill').innerHTML = $('aNote').textContent = '';
+  try {
+    const goals = [0, 25, 50, 75, 100], names = ['Quality', 'Finer', 'Balanced', 'Faster', 'Speed'], out = []; let step = 0;
+    stage('Tuning ' + baseName(), 'Slicing your starting profile with Bambu Studio.', 3); const before = await job(false);
+    for (const g of goals) { S.goal = g; $('goal').value = g; draw(); stage('Tuning ' + baseName(), `Slicing speed setting ${out.length + 1} of 5.`, 5 + ++step * 10); out.push({ v: g, l: names[out.length], sec: (await job(true)).sec }); bars('aGoals', out, g); }
+    const best = Math.min(...out.map(o => o.sec)), win = out.find(o => o.sec <= best * 1.1);
+    S.goal = win.v; $('goal').value = S.goal; draw();
+    const now = C.base.sparse_infill_pattern, fills = [{ v: now, l: pat(now), sec: win.sec }];
+    for (const f of ['grid', 'crosshatch', 'adaptivecubic', 'cubic'].filter(f => f !== now)) { stage('Tuning ' + baseName(), `Slicing with ${pat(f).toLowerCase()} infill.`, 55 + (++step - 5) * 10); S.infill = f; draw(); fills.push({ v: f, l: pat(f), sec: (await job(true)).sec }); }
+    S.infill = null; tried = { goals: out, fills }; draw(); paint();
+    const after = await job(true), fast = fills.reduce((a, b) => b.sec < a.sec ? b : a), saved = win.sec - fast.sec; showTimes(before, after);
+    $('aNote').textContent = saved > win.sec * .03 ? `${fast.l} would save ${time(saved)}. Infill changes strength too, so it's your call: choose a row to use it.` : `Your ${pat(now).toLowerCase()} infill is already about as fast as any.`;
+    const d = after.sec - before.sec;
+    stage(`${win.l} is the best fit: ${time(after.sec)}`, `${d < -30 ? time(-d) + ' faster than' : d > 30 ? time(d) + ' slower than' : 'About the same time as'} your profile now. This is the finest setting that stays within 10% of the fastest one.`, 100);
+    $('aInstall').disabled = !R.changes.length;
+  } catch (e) { stage('Tuning stopped', e.message, 0); }
+  busy = false; $('aAgain').disabled = false;
+}
+// A preset this app made is an answer, not a starting point: go back to the filament it was made from
+const source = n => { const o = OWN.find(o => o.kind === 'filament' && o.preset.name === n); return o && / tuned( \d+)?$/.test(n) ? o.preset.inherits : n; };
+async function boot() {
+  $('auto').hidden = false; $('est').hidden = true;
+  try {
+    await openResults(); const s = await api('setup'), M = D.machines[s.machine]; OWN = s.own; if (!s.slicer) throw Error('Bambu Studio was not found, so real slicing is off. The rest of the page still works.');
+    if (M) {
+      S.model = M.model; S.nozzle = M.nozzle; S.own = {}; S.plate = s.plate; S.process = s.process; S.filament = source(s.filaments[0]);
+      for (const [k, rows, ids] of [['process', D.P, M.p], ['filament', D.F, M.f]]) { // the selected preset, else the newest of your own
+        const mine = s.own.filter(o => o.kind === k && ids.includes(T.byName(rows, o.preset.inherits)) && !/ tuned( \d+)?$/.test(o.preset.name)).sort((a, b) => b.time - a.time);
+        const hit = mine.find(o => o.preset.name === S[k]) || (k === 'process' ? mine[0] : null); if (hit) { S.own[k] = hit.preset; S[k] = 'own'; }
+      }
+      resolve(); const v = (s.nozzles.split(',')[0] || 'Standard').trim(); S.slot = Math.max(0, C.slots.findIndex(x => x.variant === 'Direct Drive ' + v));
+      LOADED = [...new Set([...s.filaments, ...s.seen].map(source))].filter(n => n && (T.byName(D.F, n) >= 0 || OWN.some(o => o.kind === 'filament' && o.preset.name === n))).map(n => ({ name: n, key: [S.model, S.nozzle, S.slot, n].join('|') }));
+    }
+    busy = true; name = null; all(); busy = false;
+    if (!M) { stage('Choose your printer', 'No Bambu Lab printer is selected in Bambu Studio. Pick your printer, nozzle and filament at the top, then press Tune again.', 0); return; }
+    await auto();
+  } catch (e) { busy = false; stage('Automatic tuning is off', e.message, 0); }
+}
+document.querySelectorAll('[data-print]').forEach(b => b.onclick = async () => {
+  const kind = b.dataset.print, c = combo(); b.disabled = true; b.textContent = 'Slicing…';
+  try {
+    // a new print makes the old answer to that test, and to anything refined from it, out of date
+    const t = S.tests[c] ||= {}, base = T.num(T.at(C.filament.filament_flow_ratio, R.fs)), q = { kind, slot: R.fs, ...request(true) };
+    if (kind === 'flow1') q.ratio = base; if (kind === 'flow2') q.ratio = base * (1 + (T.num(t.flow1) || 0) / 100);
+    if (kind === 'size') for (const k of ['xy_contour_compensation', 'xy_hole_compensation']) q.process[k] = String(T.at(C.base[k], 0) ?? 0); // measured against the starting profile
+    const { image, ...r } = await api('testprint', q); (S.prints[c] ||= {})[kind] = r; pics[c + kind] = image;
+    for (const k of { flow1: ['flow1', 'flow2'], flow2: ['flow2'], size: ['cubeX', 'cubeY', 'hole'], k: ['kH'], temp: ['temp'], vfa: ['vfa'], retract: ['retract'] }[kind] || []) delete t[k];
+    if (kind === 'k') t.kStep = String(r.step);
+    if (kind === 'flow') Object.assign(S.tests[c] ||= {}, { mvsStart: String(r.start), mvsStep: String(r.step), mvsH: '' });
+    if (c === combo()) { fields(); draw(); } else store();
+    if (c === combo()) $('mi-' + kind).textContent = `Opening in Bambu Studio${!['flow', 'vfa'].includes(kind) ? `, about ${time(r.sec)} to print` : ''}. It is already sliced, so ignore the settings on the left. Check that the ${PLATES.find(p => p[0] === S.plate)[1]} is on the printer and clear, then choose Print plate. ` + $('mi-' + kind).textContent;
+  } catch (e) { $('mi-' + kind).textContent = e.message; }
+  b.disabled = false; guide();
+});
+for (const k of ['temp', 'vfa', 'flow1', 'flow2', 'retract']) $('mb-' + k).onclick = e => { const b = e.target.closest('[data-pick]'); if (b) { (S.tests[combo()] ||= {})[k] = b.dataset.pick; fields(); draw(); } };
+$('aAgain').onclick = auto;
+$('aGoals').onclick = e => { const b = e.target.closest('button'); if (b && !busy) { S.goal = +b.dataset.v; $('goal').value = S.goal; draw(); } };
+$('aFill').onclick = e => { const b = e.target.closest('button'); if (b && !busy) { S.infill = b.dataset.v === C.base.sparse_infill_pattern ? null : b.dataset.v; draw(); } };
+$('aModel').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || busy) return; try { model = (await api('model', f, { 'X-Ext': f.name.split('.').pop().toLowerCase() })).id; await auto(); $('aS').textContent += ' Sliced from ' + f.name + '.'; } catch (x) { $('aS').textContent = x.message; } };
+$('aInstall').onclick = async () => {
+  $('aInstall').disabled = true;
+  try { const r = await api('install', { presets: [JSON.parse(build('process')), ...(Object.keys(R.filament).length ? [JSON.parse(build('filament'))] : [])] });
+    $('aDone').textContent = `Added ${r.names.map(n => '"' + n + '"').join(' and ')}. ` + (r.running ? 'Restart Bambu Studio to see it.' : 'Open Bambu Studio and choose it from the preset list.');
+  } catch (e) { $('aDone').textContent = e.message; $('aInstall').disabled = false; }
+};
+const start = d => {
+  try { const s = d?.S || JSON.parse(localStorage.getItem(KEY)); if (s) S = { ...structuredClone(DEF), ...s }; } catch {}
+  for (const c of Object.keys(everything())) saved[c] = print(entry(c));
+  name = d?.name ?? null; if (!window.LOCAL) ready = true; busy = true; all(); busy = false; if (name) $('name').value = name; if (window.LOCAL) boot(); else HOMEMSG();
+};
+window.claude?.hot?.snapshot?.(() => ({ S, name }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start();
+window.claude?.use?.('downloads').then(x => dl = x);
+}</script></body></html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Tuner tests</title><pre id="out"></pre>
+<script src="profiles.js"></script><script src="tuner.js"></script><script>
+const T = Tuner, D = T.D, out = []; let fail = 0;
+const ok = (n, c, x = '') => { if (!c) fail++; out.push((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : ' ' + JSON.stringify(x))); };
+const near = (a, b, e = .01) => Math.abs(a - b) < e;
+const m = D.machines['Bambu Lab X2D 0.4 nozzle'], stock = T.proc(T.byName(D.P, '0.20mm Standard @BBL X2D')), filament = T.fil(T.byName(D.F, 'Bambu PLA Basic @BBL X2D 0.4 nozzle'));
+const run = o => T.tune({ stock, base: stock, filament, machine: m, slot: 0, goal: .5, ...o });
+ok('line area 0.45 x 0.2', near(T.area(.45, .2), .0814, .0001));
+let r = run({ tests: { flow1: '5', flow2: '-3' } }); ok('flow ratio two passes', near(r.filament.filament_flow_ratio, .98 * 1.05 * .97, .0001), r.filament);
+r = run({ tests: { mvsStart: '5', mvsStep: '0.5', mvsH: '36' } }); ok('max flow matches documented example (23)', near(r.tests.rawFlow, 23) && near(r.flow, 20.7), r.tests);
+r = run({ tests: { cubeX: '20.1', cubeY: '20.1', hole: '9.8' } }); ok('size signs', near(r.process.xy_contour_compensation, -.05) && near(r.process.xy_hole_compensation, .1), r.process);
+r = run({ goal: 1, tests: { vfa: '150' } }); ok('VFA caps outer wall', r.lines[0].tuned === 150, r.lines[0]);
+r = run({ tests: { temp: '300' } }); ok('temperature held in range', r.temp === 240 && r.notes.length === 1, r.temp);
+// every printer, process, slot and goal: finite, within flow limit, outer wall slows toward quality
+let bad = [], n = 0;
+for (const [k, M] of Object.entries(D.machines)) { const f = T.fil(M.f[0]); for (const i of M.p) { const p = T.proc(i); for (const s of T.slots(p)) { let prev = 0; for (const goal of [0, .5, 1]) {
+  const x = T.tune({ stock: p, base: p, filament: f, machine: M, slot: s.i, goal, symptoms: goal ? [] : T.SYMPTOMS.map(y => y[0]) }); n++;
+  const e = T.estimate(p, x.process, x.flow, s.i, 4, { x: 80, y: 60, z: 40 }).sec;
+  if (x.lines.some(l => !(l.tuned > 0) || (l.tuned > 5 && l.tuned > l.cap)) || !(e > 0 && e < 1e6) || x.changes.some(c => /NaN|undefined|null/.test(String(c.after))) || x.lines[0].tuned < prev) bad.push([k, p.n, s.label, goal, e, x.lines.map(l => l.tuned)]);
+  prev = x.lines[0].tuned; } } } }
+ok(n + ' printer/profile/hotend/goal combinations', !bad.length, bad.slice(0, 4).concat(bad.length));
+// export: other hotend's values survive, and reloading then retuning changes nothing
+const delta = { name: 'mine', from: 'User', inherits: stock.n, print_settings_id: 'mine', version: '2.9.0.89', wall_loops: '3', support_style: 'tree_hybrid', outer_wall_speed: ['160', 'nil', 'nil', '80', 'nil', 'nil'] };
+const base = T.overlay(stock, delta); ok('nil falls back to stock', base.outer_wall_speed.join() === '160,500,500,80,50,50', base.outer_wall_speed);
+r = run({ base, goal: 0 }); const js = JSON.parse(T.exportPreset('process', { name: 'new', parent: stock.n, stock, delta, values: r.process, slot: 0 }));
+ok('export keeps other values', js.outer_wall_speed[3] === '80' && js.outer_wall_speed[1] === 'nil' && js.outer_wall_speed[0] === '90' && js.support_style === 'tree_hybrid' && js.wall_loops === '3', js);
+const again = T.readPreset(JSON.stringify(js)); r = run({ base: T.overlay(stock, again.delta), goal: 0 }); ok('retuning does not compound', r.changes.length === 0, r.changes);
+r = run({ tests: { temp: '215' } }); const fj = JSON.parse(T.exportPreset('filament', { name: 'f', parent: filament.n, stock: filament, values: r.filament, slot: r.fs }));
+ok('filament export format', fj.nozzle_temperature.join() === '215,nil,nil,nil,nil,nil' && T.readPreset(JSON.stringify(fj)).kind === 'filament', fj);
+document.getElementById('out').textContent = (fail ? fail + ' FAILED' : 'ALL PASSED') + '\n' + out.join('\n');
+</script>
