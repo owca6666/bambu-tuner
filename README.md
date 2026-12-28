@@ -59,3 +59,9 @@ Not affiliated with Bambu Lab.
 ## Credits
 
 `profiles.js` is generated from the stock presets in [Bambu Studio](https://github.com/bambulab/BambuStudio) 2.9.0.93, which is licensed under the GNU AGPL v3. `extract_profiles.py` selects and repacks the values. The licence text is in `third-party/BambuStudio-AGPL-3.0.txt`.
+
+## Licence
+
+Copyright (C) 2026 owca6666
+
+Bambu Tuner is free software under the GNU Affero General Public License, version 3. You can use, change and share it, but if you share a changed version, or let people use one over a network, you must offer them its source code under the same licence. It comes with no warranty. See [LICENSE](LICENSE).
