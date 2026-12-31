@@ -1,9 +1,9 @@
 """Bambu Tuner, automatic mode. Runs only on this computer (127.0.0.1).
 Reads your Bambu Studio selection and presets, slices candidates with Bambu Studio
 itself, and adds presets when you press Install. It never edits or replaces a preset."""
-import ctypes, hashlib, http.server, json, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, urllib.request, uuid, winreg
+import base64, ctypes, hashlib, http.server, json, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, urllib.request, uuid, winreg
 import extract_profiles, testprints
-VERSION = '1.6'
+VERSION = '1.23'
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get('BAMBU_DATA') or os.path.join(os.environ['APPDATA'], 'BambuStudio')
 HOME = os.environ.get('TUNER_HOME') or os.path.join(os.environ.get('LOCALAPPDATA') or os.environ['APPDATA'], 'BambuTuner')  # this app's own files
@@ -179,14 +179,14 @@ def slice_(q):
             return out
         finally: shutil.rmtree(d, ignore_errors=True)
 
-TESTS = dict(temp='Temperature tower', flow='Maximum flow', vfa='Vertical lines', k='Flow dynamics', flow1='Flow rate pass 1', flow2='Flow rate pass 2', retract='Retraction', size='Size check')
+TESTS = dict(temp='Temperature tower', flow='Maximum flow', vfa='Vertical lines', ring='Ringing', k='Flow dynamics', flow1='Flow rate pass 1', flow2='Flow rate pass 2', retract='Retraction', size='Size check', cool='Cooling', shrink='Large part size', fit='Fit', final='Final check', roll='New roll check')
 def testprint(q):
     if q['kind'] not in TESTS: raise ValueError('Unknown test')
     with lock:
         d = tempfile.mkdtemp(dir=WORK)
         try:
             m, p, f, extra = prepare(q)
-            tris, fix, info = testprints.plan(q['kind'], m, p, f, int(q['slot']), int(q['extruder']), q.get('ratio')); testprints.write(os.path.join(d, 'test.stl'), tris)
+            tris, fix, info = testprints.plan(q['kind'], m, p, f, int(q['slot']), int(q['extruder']), q.get('ratio'), bool(q.get('check'))); testprints.write(os.path.join(d, 'test.stl'), tris)
             r = run(d, m, p, f, extra + ['--min-save', '--export-3mf', 'test.gcode.3mf'], os.path.join(d, 'test.stl')); made = os.path.join(d, 'out', 'test.gcode.3mf')
             testprints.sliced_only(made)
             if fix:
@@ -195,7 +195,7 @@ def testprint(q):
                 testprints.edit(made, fix, (b['x'], b['y']))
             image = testprints.picture(made)
             os.makedirs(PRINTS, exist_ok=True)
-            label = re.sub(r'[^\w .+-]', '-', f"{TESTS[q['kind']]} - {q['filament']['inherits'].split(' @')[0]}")
+            label = re.sub(r'[^\w .+-]', '-', f"{TESTS[q['kind']]}{' with new settings' if q.get('check') and q['kind'] != 'roll' else ''} - {q['filament']['inherits'].split(' @')[0]}")
             path = os.path.join(PRINTS, label + time.strftime(' %Y-%m-%d %H%M%S') + '.gcode.3mf'); shutil.copyfile(made, path)
         finally: shutil.rmtree(d, ignore_errors=True)
     if q.get('open', True): subprocess.Popen([EXE, path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x208)
@@ -247,6 +247,22 @@ def save(q):
         os.replace(tmp, os.path.join(HOME, 'results.json'))  # swapped in whole, so a crash can't leave half a file
     return dict(saved=len(new))
 
+def photo(q):  # pictures that belong to print notes, kept next to the results
+    if not re.fullmatch('[0-9a-f]{16}', str(q['id'])): raise ValueError('That photo could not be found')
+    d = os.path.join(HOME, 'photos'); path = os.path.join(d, q['id'] + '.jpg'); head = 'data:image/jpeg;base64,'
+    if q.get('drop'):
+        if os.path.isfile(path): os.remove(path)
+        return {}
+    if 'image' in q:
+        if not str(q['image']).startswith(head) or len(q['image']) > 8 << 20: raise ValueError('That photo could not be used')
+        b = base64.b64decode(q['image'][len(head):], validate=True)
+        if b[:3] != b'\xff\xd8\xff': raise ValueError('That photo could not be used')
+        os.makedirs(d, exist_ok=True)
+        with open(path + '.tmp', 'wb') as f: f.write(b)
+        os.replace(path + '.tmp', path); return {}
+    if not os.path.isfile(path): return dict(image=None)
+    with open(path, 'rb') as f: return dict(image=head + base64.b64encode(f.read()).decode())
+
 def box():
     x, y, z = 80, 60, 40
     q = ['000 010 110 100', '001 101 111 011', '000 100 101 001', '100 110 111 101', '110 010 011 111', '010 000 001 011']
@@ -286,7 +302,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 i = hashlib.sha256(body).hexdigest()[:16]; models[i] = os.path.join(WORK, i + '.' + ext)
                 with open(models[i], 'wb') as f: f.write(body)
                 return self.send(200, {'id': i})
-            fn = {'/api/setup': setup, '/api/slice': slice_, '/api/install': install, '/api/testprint': testprint, '/api/results': results, '/api/save': save}.get(self.path)
+            fn = {'/api/setup': setup, '/api/slice': slice_, '/api/install': install, '/api/testprint': testprint, '/api/results': results, '/api/save': save, '/api/photo': photo}.get(self.path)
             if not fn: return self.send(404, {'error': 'Not found'})
             self.send(200, fn(json.loads(body or b'{}')))
         except (ValueError, KeyError, OSError) as e: self.send(400, {'error': str(e) if isinstance(e, ValueError) else f'{type(e).__name__}: {e}'})
@@ -308,7 +324,7 @@ def serve():
     global PORT
     try:  # presets are read from this PC's own Bambu Studio, and again whenever it updates them
         with open(SYS + '.json', encoding='utf-8') as f: ver = json.load(f)['version']
-        with open(os.path.join(HOME, 'profiles.js'), encoding='utf-8') as f: head = f.readline(); old = ver not in head or '(layout 2)' not in head
+        with open(os.path.join(HOME, 'profiles.js'), encoding='utf-8') as f: head = f.readline(); old = ver not in head or '(layout 5)' not in head
     except OSError: old = True
     if old:
         os.makedirs(HOME, exist_ok=True); tmp = os.path.join(HOME, f'profiles.{os.getpid()}.tmp')

@@ -7,7 +7,23 @@ const m = D.machines['Bambu Lab X2D 0.4 nozzle'], stock = T.proc(T.byName(D.P, '
 const run = o => T.tune({ stock, base: stock, filament, machine: m, slot: 0, goal: .5, ...o });
 ok('line area 0.45 x 0.2', near(T.area(.45, .2), .0814, .0001));
 let r = run({ tests: { flow1: '5', flow2: '-3' } }); ok('flow ratio two passes', near(r.filament.filament_flow_ratio, .98 * 1.05 * .97, .0001), r.filament);
+r = run({ tests: { flow1: '5', flow2: '-6' } }); ok('each flow step keeps its own ratio', r.tests.ratio1 === 1.029 && near(r.tests.ratio, .9673, .0001) && r.filament.filament_flow_ratio === r.tests.ratio, r.tests);
 r = run({ tests: { mvsStart: '5', mvsStep: '0.5', mvsH: '36' } }); ok('max flow matches documented example (23)', near(r.tests.rawFlow, 23) && near(r.flow, 20.7), r.tests);
+{ const cube = { cubeX: '19.9', cubeY: '19.9', hole: '9.9', cubeRaw: '1', holeAuto: '0' }, bar = 145 * .995 - .0; let q = run({ tests: { ...cube, barL: String(bar) } });
+ok('cube that only shrank needs no wall correction', q.filament.filament_shrink === '99.5%' && !q.process.xy_contour_compensation, [q.filament, q.process]);
+q = run({ tests: { ...cube, barL: '144.9' } }); ok('walls off but no shrinkage', q.tests.shrink === 100 && near(q.process.xy_contour_compensation, .05, .001), [q.tests, q.process]);
+q = run({ tests: { barL: '144.42' } }); ok('bar without the cube', q.filament.filament_shrink === '99.6%' && !('xy_contour_compensation' in q.process), q.filament);
+q = run({ tests: { barL: '130' } }); ok('a bar far off is held and noted', q.filament.filament_shrink === '97%' && q.notes.length === 1, q.notes);
+const petg = T.fil(T.byName(D.F, 'Bambu PETG Basic @BBL X2D 0.4 nozzle')), v = T.tune({ stock, base: stock, filament: petg, machine: m, slot: 0, goal: .5, tests: { cool: '40', barL: '144.42' } }).filament; ok('cooling sets the overhang fan', v.overhang_fan_speed === 40, v);
+const f = JSON.parse(T.exportPreset('filament', { name: 'x', parent: petg.n, stock: petg, values: v, slot: 0 })); ok('fan and shrinkage are single values', String(f.overhang_fan_speed) === '40' && String(f.filament_shrink) === '99.6%', f);
+const e = (n, d, from) => JSON.parse(T.exportPreset('process', { name: n, parent: stock.n, stock, delta: d, values: {}, slot: 0, from })), a = e('Whatever', { process_notes: 'my note' }, 'V5 profile'), b = e('Again', a, 'Other');
+ok('its own profiles are known under any name', T.made(a) && T.madeFrom(a) === 'V5 profile' && T.madeFrom(b) === 'Other' && b.process_notes === 'my note\nMade with Bambu Tuner from Other', [a.process_notes, b.process_notes]);
+ok('older ones by their name', T.made({ print_settings_id: 'x', name: 'PLA Basic Tuned' }) && T.made({ print_settings_id: 'x', name: 'PETG tuned profile' }) && !T.made({ print_settings_id: 'x', name: 'V5 print profile 0.2mm' }) && !T.made({ name: 'Fine tuned PLA mix' })); }
+{ const on = { ...stock, enable_circle_compensation: '1', xy_contour_compensation: '0.05', xy_hole_compensation: '-0.1' }, cube = { cubeX: '19.9', cubeY: '19.95', hole: '10.2' }; let q = run({ base: on, tests: { ...cube, cubeRaw: '1', holeAuto: '0.092' } }).process;
+ok('auto round-hole compensation goes off', q.enable_circle_compensation === 0, q); ok('its share is taken out of the hole', q.xy_hole_compensation === -.008 && q.xy_contour_compensation === .038, q);
+q = run({ base: { ...on, xy_hole_compensation: '0' }, tests: { hole: '10.2' } }).process; ok('worked out from the filament when not recorded', q.xy_hole_compensation === -.008, q);
+const tpu = D.F.findIndex((f, i) => m.f.includes(i) && /TPU/.test(f[0])), tf = T.fil(tpu); q = T.tune({ stock, base: on, filament: tf, machine: m, slot: 0, goal: .5, tests: { cubeX: '19.8', cubeY: '19.8', hole: '9.8', cubeRaw: '1', holeAuto: '0' } }).process; ok('off for ' + D.F[tpu][0] + ' too', q.enable_circle_compensation === 0 && q.xy_hole_compensation === .1 && q.xy_contour_compensation === .1, q);
+ok('a profile without it is left alone', !('enable_circle_compensation' in run({}).process)); }
 r = run({ tests: { cubeX: '20.1', cubeY: '20.1', hole: '9.8' } }); ok('size signs', near(r.process.xy_contour_compensation, -.05) && near(r.process.xy_hole_compensation, .1), r.process);
 r = run({ goal: 1, tests: { vfa: '150' } }); ok('VFA caps outer wall', r.lines[0].tuned === 150, r.lines[0]);
 r = run({ tests: { temp: '300' } }); ok('temperature held in range', r.temp === 240 && r.notes.length === 1, r.temp);
@@ -27,5 +43,21 @@ ok('export keeps other values', js.outer_wall_speed[3] === '80' && js.outer_wall
 const again = T.readPreset(JSON.stringify(js)); r = run({ base: T.overlay(stock, again.delta), goal: 0 }); ok('retuning does not compound', r.changes.length === 0, r.changes);
 r = run({ tests: { temp: '215' } }); const fj = JSON.parse(T.exportPreset('filament', { name: 'f', parent: filament.n, stock: filament, values: r.filament, slot: r.fs }));
 ok('filament export format', fj.nozzle_temperature.join() === '215,nil,nil,nil,nil,nil' && T.readPreset(JSON.stringify(fj)).kind === 'filament', fj);
+r = run({ goal: 1, tests: { ring: '3000' } }); ok('ringing test caps outer wall acceleration', r.process.outer_wall_acceleration === 3000 && !('default_acceleration' in r.process && r.process.default_acceleration < 3000), r.process);
+r = run({ goal: 1, tests: { ring: '10000' } }); ok('a higher ringing answer never raises it past the goal', r.process.outer_wall_acceleration === run({ goal: 1 }).process.outer_wall_acceleration, r.process);
+const lined = { vfa: '280', vfaBad: '80 120 160', vfaStep: '40' }, wall = o => run(o).lines[0].tuned;
+ok('Balanced leaves the speeds with lines', wall({ tests: { vfa: '280' } }) === 160 && wall({ tests: lined }) === 200, wall({ tests: lined }));
+ok('no speed setting lands on lines', Array.from({ length: 21 }, (_, i) => wall({ goal: i / 20, tests: lined })).every(v => v <= 40 || v >= 200));
+ok('separate bands stay separate', JSON.stringify(run({ tests: { vfaBad: '80 160', vfaStep: '40' } }).tests.avoid) === '[[40,120],[120,200]]');
+r = run({ tests: { ...lined, mvsH: '10', mvsStart: '5', mvsStep: '0.5' } }); ok('goes slower when the flow limit is in the way', r.lines[0].tuned === 40, r.lines[0]);
+r = run({ tests: { vfa: '280', vfaBad: '' } }); ok('no marks changes nothing', r.lines[0].tuned === 160 && !r.tests.avoid.length, r.tests);
+// K goes into the start code: right command and hotend, stock code kept, replaced rather than repeated
+const kt = { kH: '20.6', kStep: '0.002' }, gc = o => { const x = run(o); return JSON.parse(T.exportPreset('filament', { name: 'f', parent: filament.n, stock: filament, values: x.filament, slot: x.fs })).filament_start_gcode; };
+let g = gc({ tests: kt }); ok('K on the main hotend', g.length === 1 && g[0] === filament.filament_start_gcode + '{if filament_map[current_extruder] == 1}M900 K0.04{endif} ; Bambu Tuner K\n', g);
+g = gc({ tests: { kH: '15', kStep: '0.02' }, slot: 3 }); ok('K on the Bowden hotend', g[0].includes('{if filament_map[current_extruder] == 2}M901 P0.75 K0.3{endif}') && !g[0].includes('M900'), g);
+const kf = T.overlay(filament, { filament_start_gcode: gc({ tests: kt }) }); ok('same K changes nothing', !run({ filament: kf, tests: kt }).changes.some(c => c.k === 'k'));
+g = gc({ filament: kf, tests: { kH: '25', kStep: '0.002' } }); ok('new K replaces the old one', (g[0].match(/M900/g) || []).length === 1 && g[0].includes('K0.05'), g);
+const p1 = T.proc(D.machines['Bambu Lab P1S 0.4 nozzle'].p[0]); g = T.tune({ stock: p1, base: p1, filament: T.fil(D.machines['Bambu Lab P1S 0.4 nozzle'].f[0]), machine: D.machines['Bambu Lab P1S 0.4 nozzle'], slot: 0, goal: .5, tests: kt }).filament.filament_start_gcode; ok('one hotend needs no check', /\nM900 K0\.04 ; Bambu Tuner K\n$/.test(g) && !g.includes('filament_map'), g);
+ok('no K leaves the start code alone', !('filament_start_gcode' in run({}).filament));
 document.getElementById('out').textContent = (fail ? fail + ' FAILED' : 'ALL PASSED') + '\n' + out.join('\n');
 </script>

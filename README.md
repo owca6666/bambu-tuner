@@ -10,18 +10,25 @@ It walks you through a set of test prints for each filament, slices them with th
 
 1. Install [Bambu Studio](https://bambulab.com/download/studio) and finish its first-time setup.
 2. Download the `.exe` from this repository's Releases page and open it. Windows may warn you because the app is not signed.
-3. Check that the printer, nozzle, filament and **build plate** at the top are right. Printing a file made for a different plate causes a "build plate mismatch" warning.
-4. Follow the guide from the first test to the last. Before each print, set what the red list says: Timelapse off, speed on Standard, and flow dynamics calibration off where it is listed.
+3. Your filaments are on the first page. Choose one, or press Add a filament, then open its tests. Check that the **build plate** under Print setup is right. Printing a file made for a different plate causes a "build plate mismatch" warning.
+4. Work down the checklist from the first test to the last. Before each print, set what the red list says: Timelapse off, speed on Standard, and flow dynamics calibration off where it is listed.
+
+After each answer you can print the same shape again with your new settings, to check it. That keeps your answer.
 
 The app opens each test in Bambu Studio. You start the print yourself.
 
 ## The tests
 
-Temperature tower, flow dynamics, flow rate (two passes), maximum flow, vertical lines, retraction and size check. The app makes all the shapes itself.
+Temperature tower, flow dynamics, flow rate (two passes), maximum flow, vertical lines, ringing, retraction and size check. After those come four extra tests, if you want them: cooling, large part size (a 145 mm bar), fit, and a final check of the finished profile. The app makes all the shapes itself. If some speeds show vertical lines, mark them and the finished profile stays out of them.
+
+## After the tests
+
+- **New roll check:** one small print that shows whether a finished profile still fits a new roll or colour, and which test to redo if it doesn't.
+- **Print notes:** notes and photos for each filament. Each note keeps the values the profile had at that moment.
 
 ## Where things are kept
 
-- Results: `%LOCALAPPDATA%\BambuTuner`
+- Results, notes and photos: `%LOCALAPPDATA%\BambuTuner`
 - Test prints: `Bambu test prints` in your Documents folder
 
 The app runs a small service that only this PC can reach (`127.0.0.1`).
