@@ -4,7 +4,9 @@ A Windows app that helps you tune Bambu Lab printer profiles for speed and quali
 
 It walks you through a set of test prints for each filament, slices them with the copy of Bambu Studio on your PC, and turns what you measure into tuned presets.
 
-> Early version. The test prints are checked in software, but the results have not yet been confirmed on a real printer.
+![Your filaments, with the tuned values of the chosen one](screenshots/shelf.png)
+
+> Early version. It has been used to tune PLA Basic and PETG Basic on a Bambu Lab X2D with a 0.4 mm nozzle. Other printers and filaments are only checked in software, and the new roll check has not been printed yet.
 
 ## Use it
 
@@ -21,10 +23,17 @@ The app opens each test in Bambu Studio. You start the print yourself.
 
 Temperature tower, flow dynamics, flow rate (two passes), maximum flow, vertical lines, ringing, retraction and size check. After those come four extra tests, if you want them: cooling, large part size (a 145 mm bar), fit, and a final check of the finished profile. The app makes all the shapes itself. If some speeds show vertical lines, mark them and the finished profile stays out of them.
 
+![A test, with the checklist on the left](screenshots/test.png)
+
 ## After the tests
 
+- **Finish and install:** choose between quality and speed, then add the presets to Bambu Studio.
 - **New roll check:** one small print that shows whether a finished profile still fits a new roll or colour, and which test to redo if it doesn't.
 - **Print notes:** notes and photos for each filament. Each note keeps the values the profile had at that moment.
+
+![Finish and install](screenshots/finish.png)
+
+![New roll check](screenshots/roll.png)
 
 ## Where things are kept
 
